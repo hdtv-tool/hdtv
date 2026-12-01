@@ -39,6 +39,11 @@ if __name__ == "__main__":
 def check_root_version():
     import ROOT
 
+    # Up to ROOT 6.38 GUI threads can be handled by ROOT itself, starting with
+    # ROOT 6.40 PyROOT does no event processing anyway. Disable it for all version
+    # The Event Loop is in hdtv.window.Window.StartEventLoop
+    ROOT.PyConfig.StartGUIThread = False
+
     version = ROOT.gROOT.GetVersion()
 
     if version in ["6.22/00", "6.22/02"]:

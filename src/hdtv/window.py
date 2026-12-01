@@ -17,6 +17,7 @@
 # along with HDTV; if not, write to the Free Software Foundation,
 # Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA
 
+import threading
 import traceback
 
 import ROOT
@@ -303,6 +304,33 @@ class Window(KeyHandler):
         parser.add_argument("start", type=float)
         parser.add_argument("end", type=float)
         hdtv.cmdline.AddCommand(prog, self.ViewRegion, parser=parser)
+
+        # Process ROOT events in a background thread
+        self._root_events_stop = None
+        self._root_events_thread = None
+        self.StartRootEventLoop()
+        hdtv.cmdline.command_line.exit_handlers.append(self.StopRootEventLoop)
+
+    def StartRootEventLoop(self):
+        if ROOT.gROOT.IsBatch() or self._root_events_thread is not None:
+            return
+
+        self._root_events_stop = threading.Event()
+
+        def _loop(stop):
+            while not stop.wait(0.1):
+                ROOT.gSystem.ProcessEvents()
+
+        self._root_events_thread = threading.Thread(
+            target=_loop, args=(self._root_events_stop,), daemon=True
+        )
+        self._root_events_thread.start()
+
+    def StopRootEventLoop(self):
+        if self._root_events_stop is not None and self._root_events_thread is not None:
+            self._root_events_stop.set()
+            if threading.current_thread() is not self._root_events_thread:
+                self._root_events_thread.join()
 
     def YMinVisibleRegionChanged(self, opt):
         self.viewport.SetYMinVisibleRegion(opt.Get())
